@@ -1,0 +1,2606 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>DB Client – Neon UI</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=Quicksand:wght@300&display=swap");
+
+    :root {
+      --bg-color: #111111;
+      --text-color: #ffffff;
+      --muted-color: #d0d0d0;
+      --accent1: #ff357a;
+      --accent2: #fff172;
+      --accent3: #00ff0a;
+  --panel-bg: rgba(10, 10, 10, 0.5);
+  --panel-bg-soft: rgba(15, 15, 15, 0.45);
+  --border-soft: rgba(255, 255, 255, 0.18);
+  --border-strong: rgba(255, 255, 255, 0.28);
+  --radius-panel: 24px;
+  --radius-pill: 40px;
+  --shadow-strong: 0 20px 40px rgba(0, 0, 0, 0.9);
+  --shadow-soft: 0 14px 30px rgba(0, 0, 0, 0.75);
+  --transition-fast: 0.18s ease-out;
+  --transition-med: 0.25s ease-out;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: "Quicksand", system-ui, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", sans-serif;
+      color: var(--text-color);
+      background: radial-gradient(circle at top, #222 0, #050505 45%, #000 100%);
+    }
+
+    body {
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Общий контейнер */
+
+    #app {
+      position: relative;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ===================== ГЛОБАЛЬНЫЕ КОЛЬЦА НА ФОНЕ ===================== */
+
+    .bg-rings-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.75;
+      transition: opacity var(--transition-med);
+    }
+
+    body:hover .bg-rings-layer {
+      opacity: 1;
+    }
+
+    .ring-bg {
+      position: relative;
+      width: 520px;
+      height: 520px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: blur(1px);
+    }
+
+    .ring-bg i,
+    .ring-login i {
+      position: absolute;
+      inset: 0;
+      border: 2px solid rgba(255, 255, 255, 0.6);
+      transition: 0.45s;
+    }
+
+    .ring-bg i:nth-child(1),
+    .ring-login i:nth-child(1) {
+      border-radius: 38% 62% 63% 37% / 41% 44% 56% 59%;
+      animation: animate 6s linear infinite;
+    }
+
+    .ring-bg i:nth-child(2),
+    .ring-login i:nth-child(2) {
+      border-radius: 41% 44% 56% 59% / 38% 62% 63% 37%;
+      animation: animate 4s linear infinite;
+    }
+
+    .ring-bg i:nth-child(3),
+    .ring-login i:nth-child(3) {
+      border-radius: 41% 44% 56% 59% / 38% 62% 63% 37%;
+      animation: animate2 10s linear infinite;
+    }
+
+    /* Подсветка колец при наличии курсора на странице */
+    body:hover .ring-bg i,
+    body:hover .ring-login i {
+      border: 6px solid var(--clr);
+      filter: drop-shadow(0 0 20px var(--clr));
+    }
+
+    @keyframes animate {
+      0% {
+        transform: rotate(0deg);
+      }
+      100% {
+        transform: rotate(360deg);
+      }
+    }
+
+    @keyframes animate2 {
+      0% {
+        transform: rotate(360deg);
+      }
+      100% {
+        transform: rotate(0deg);
+      }
+    }
+
+    /* ===================== HEADER ===================== */
+
+    .app-header {
+      position: relative;
+      z-index: 10;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      background: rgba(5, 5, 5, 0.88);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 1);
+      backdrop-filter: blur(10px);
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .header-title {
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: var(--muted-color);
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--muted-color);
+    }
+
+    /* ===================== ВИДЫ: ЛОГИН / ОСНОВНОЙ ИНТЕРФЕЙС ===================== */
+
+    .view {
+      flex: 1;
+      position: relative;
+      z-index: 5;
+      display: none;
+    }
+
+    .view.visible {
+      display: flex;
+    }
+
+    /* ----------------- ЛОГИН ----------------- */
+
+    #login-view {
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .ring-login {
+      position: relative;
+      width: 500px;
+      height: 500px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Форма логина — максимально близко к исходному примеру */
+
+    .login {
+      position: absolute;
+      width: 320px;
+      height: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      gap: 20px;
+      padding: 26px 24px;
+      border-radius: var(--radius-panel);
+      background: rgba(0, 0, 0, 0.8);
+      box-shadow: var(--shadow-strong);
+      backdrop-filter: blur(20px);
+      border: 1px solid var(--border-strong);
+    }
+
+    .login h2 {
+      font-size: 2em;
+      color: #fff;
+      margin: 0 0 8px;
+    }
+
+    .login .inputBx {
+      position: relative;
+      width: 100%;
+    }
+
+    .login .inputBx input {
+      position: relative;
+      width: 100%;
+      padding: 12px 20px;
+      background: transparent;
+      border: 2px solid #fff;
+      border-radius: var(--radius-pill);
+      font-size: 1.05em;
+      color: #fff;
+      box-shadow: none;
+      outline: none;
+      transition: border-color var(--transition-fast),
+        background var(--transition-fast),
+        box-shadow var(--transition-fast), transform var(--transition-fast);
+    }
+
+    .login .inputBx input::placeholder {
+      color: rgba(255, 255, 255, 0.75);
+    }
+
+    .login .inputBx input:focus {
+      border-color: var(--accent1);
+      background: rgba(15, 15, 15, 0.9);
+      box-shadow: 0 0 0 1px rgba(255, 53, 122, 0.7);
+      transform: translateY(-1px);
+    }
+
+    .login .inputBx input[type="submit"] {
+      width: 100%;
+      background: linear-gradient(45deg, #ff357a, #fff172);
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      color: #1b1020;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .login .inputBx input[type="submit"]:hover {
+      filter: brightness(1.05);
+      box-shadow: 0 12px 26px rgba(255, 53, 122, 0.9);
+    }
+
+    .login .links {
+      position: relative;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+      font-size: 0.8rem;
+    }
+
+    .login .links a {
+      color: #fff;
+      text-decoration: none;
+      opacity: 0.8;
+      transition: opacity var(--transition-fast);
+    }
+
+    .login .links a:hover {
+      opacity: 1;
+    }
+
+    .login-error {
+      width: 100%;
+      min-height: 18px;
+      font-size: 0.8rem;
+      color: #ff7788;
+      text-align: left;
+      padding: 0 4px;
+    }
+
+
+/* === Универсальный неоновый скролл для любых областей === */
+.neon-scroll {
+  scrollbar-width: thin;                          /* Firefox */
+  scrollbar-color: rgba(255, 255, 255, 0.6)
+                   transparent;
+}
+
+/* Chrome / Edge / Safari */
+.neon-scroll::-webkit-scrollbar {
+  width: 7px;
+}
+
+.neon-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 999px;
+}
+
+.neon-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff357a, #fff172);
+  box-shadow: 0 0 14px rgba(255, 53, 122, 0.7);
+}
+
+.neon-scroll::-webkit-scrollbar-button {
+  display: none; /* убираем стрелочки сверху/снизу */
+}
+
+/* Чуть отступаем содержимое, чтобы неон-скролл не прилипал к бордеру */
+.search-functions-list.neon-scroll,
+.search-results.neon-scroll {
+  padding-right: 6px;
+  box-sizing: border-box;
+}
+
+    /* ----------------- ОСНОВНОЙ ИНТЕРФЕЙС ----------------- */
+
+    #main-view {
+      padding: 18px;
+    }
+
+    .app-layout {
+      width: 100%;
+      max-width: 1380px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+      gap: 18px;
+    }
+
+.glass-panel {
+  /* сайдбар */
+  background: var(--panel-bg); /* уже с альфой 0.5 из :root */
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-soft);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(14px);
+}
+
+.glass-panel-soft {
+  /* правая большая карточка с таблицей/объектами */
+  background: var(--panel-bg-soft); /* альфа 0.45 */
+  border-radius: var(--radius-panel);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(12px);
+}
+
+
+    /* Sidebar */
+
+    .sidebar {
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+
+  /* Важно: сайдбар НЕ должен скроллиться целиком, иначе список таблиц выдавливает блок объектов */
+  height: calc(100vh - 100px);
+  min-height: 0;
+  overflow: hidden;
+}
+
+
+    .sidebar-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    
+
+/* --- Scroll container for tables (flex + overflow fix) --- */
+.tables-section{
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tables-scroll{
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  /* запас под неон/тени у кнопок */
+  padding: 6px 8px 10px 4px;
+}
+
+/* Если JS по какой-то причине не проставил .sidebar-btn — всё равно делаем вид "кнопок" */
+#tables-list > button,
+#tables-list > a,
+#tables-list > div{
+  display: block;
+}
+
+/* Блок объектов прижат вниз и не сжимается */
+.db-objects-toggle{
+  flex: 0 0 auto;
+  margin-top: auto;
+}
+.sidebar-title {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--muted-color);
+      opacity: 0.9;
+      padding: 0 4px;
+    }
+
+#tables-list {
+  /* сам список не скроллим, чтобы не резать неон/тени */
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 2px 10px 2px;
+}
+
+
+/* Кнопки списка таблиц / БД / объектов */
+.sidebar-btn,
+.db-item-btn,
+.routine-item-btn {
+  display: block;                          /* убираем проблемный inline-block */
+  line-height: 1.2;
+  border-radius: var(--radius-pill);
+  border: none;                             /* как у кнопки "Войти" */
+  background: transparent;
+  color: var(--text-color);
+  font-size: 0.86rem;
+  cursor: pointer;
+  padding: 6px 14px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background var(--transition-fast),
+              box-shadow var(--transition-fast),
+              color var(--transition-fast),
+              filter var(--transition-fast);
+}
+
+/* hover — лёгкая подсветка, без сдвига */
+.sidebar-btn:hover,
+.db-item-btn:hover,
+.routine-item-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.7);
+}
+
+/* активная — ГРАДИЕНТ ТОЧЬ-В-ТОЧЬ КАК У "Войти" */
+.sidebar-btn.active,
+.db-item-btn.active,
+.routine-item-btn.active {
+  background: linear-gradient(45deg, #ff357a, #fff172);
+  color: #1b1020;
+  /* как у основной градиентной кнопки */
+  box-shadow: 0 10px 22px rgba(255, 53, 122, 0.8);
+  filter: brightness(1.02);
+}
+
+.db-objects-toggle {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* теперь кнопки идут ВЕРТИКАЛЬНО */
+.db-objects-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Кнопки "Триггеры / Процедуры / Функции" */
+.db-obj-btn {
+  display: flex;                     /* иконка + текст в ряд */
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+
+  width: 100%;
+  border-radius: var(--radius-pill);
+  border: none;
+  background: transparent;
+  color: var(--text-color);
+  font-size: 0.78rem;
+  padding: 7px 14px;
+  cursor: pointer;
+  white-space: nowrap;
+
+  transition: background var(--transition-fast),
+              box-shadow var(--transition-fast),
+              color var(--transition-fast),
+              filter var(--transition-fast);
+}
+
+/* иконка слева */
+.db-obj-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+/* подпись — просто для читаемости, можно не трогать */
+.db-obj-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* hover-эффект как у остальных неоновых кнопок сайдбара */
+.db-obj-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.7);
+}
+
+/* активная — градиент TOЧЬ-В-ТОЧЬ как у "Войти" */
+.db-obj-btn.active {
+  background: linear-gradient(120deg, #ff357a, #fff172);
+  color: #1b1020;
+  box-shadow: 0 10px 22px rgba(255, 53, 122, 0.8);
+  filter: brightness(1.02);
+}
+
+    /* Content */
+
+    .content {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .content-card {
+      padding: 12px 12px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+      height: calc(100vh - 100px);
+    }
+
+    /* Toolbar */
+
+ .card-toolbar {
+  /* ровная длинная капсула */
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  /* не даём ему ломаться на две строки */
+  gap: 12px;
+  flex-wrap: nowrap;
+
+  /* чтобы не обрезать свечение у кнопки "Сохранить таблицу" */
+  overflow: visible;
+}
+
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  /* слева блок фиксированной ширины, не даём ему растягивать бар */
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+}
+
+    #mode-label {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--muted-color);
+    }
+
+#current-table-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  background: rgba(0, 0, 0, 0.5);
+  max-width: 260px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  /* чуть уменьшаем влияние на высоту */
+  line-height: 1.1;
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  /* правая часть занимает всё оставшееся место,
+     но тоже без переносов, чтобы линия была ровная */
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+    /* Кнопки */
+
+    .btn-primary,
+    .btn-secondary {
+      border-radius: var(--radius-pill);
+      font-size: 0.8rem;
+      padding: 6px 12px;
+      cursor: pointer;
+      border: none;
+      transition: background var(--transition-fast),
+        box-shadow var(--transition-fast),
+        transform var(--transition-fast),
+        opacity var(--transition-fast);
+    }
+
+    .btn-primary {
+      background: linear-gradient(45deg, var(--accent1), var(--accent2));
+      color: #1b1020;
+      font-weight: 600;
+      box-shadow: 0 10px 22px rgba(255, 53, 122, 0.8);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.05);
+      box-shadow: 0 14px 30px rgba(255, 53, 122, 0.95);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.4;
+      box-shadow: none;
+      cursor: default;
+    }
+
+    .btn-secondary {
+      background: transparent;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      color: var(--text-color);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.07);
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.9);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary.small,
+    .btn-primary.small {
+      padding: 4px 10px;
+      font-size: 0.75rem;
+    }
+
+    .hidden-actions {
+      display: none !important;
+    }
+
+    /* Table / routines wrapper */
+
+.table-wrapper {
+  /* внутренняя подложка под таблицей/редактором */
+  flex: 1;
+  min-height: 0;
+  border-radius: 18px;
+  background: rgba(0, 0, 0, 0.3);
+  padding: 10px;
+  /* даём плюсикам вылезать за край подложки */
+  overflow: visible;
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.data-table-shell {
+  border-radius: 14px;        /* радиус скругления самой таблицы */
+  overflow: hidden;           /* обрезаем содержимое по радиусу */
+}
+
+    #table-view {
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+    }
+
+    #data-table {
+      width: max-content;
+      min-width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      color: var(--text-color);
+    }
+
+    #data-table thead {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: rgba(0, 0, 0, 0.95);
+      backdrop-filter: blur(10px);
+    }
+
+#data-table th,
+#data-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-right: 1px solid rgba(255, 255, 255, 0.06); /* ВЕРТИКАЛЬНАЯ линия */
+  text-align: left;
+  vertical-align: middle;
+}
+
+#data-table th:last-child,
+#data-table td:last-child {
+  border-right: none;
+}
+
+    #data-table th {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--muted-color);
+    }
+
+/* Зебра по строкам */
+#data-table tbody tr:nth-child(odd) {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+#data-table tbody tr:nth-child(even) {
+  background: rgba(0, 0, 0, 0.4);
+}
+
+#data-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+#data-table thead th.th-with-insert {
+  position: relative;
+  padding-right: 22px; /* место под кнопку */
+}
+
+#data-table tbody tr {
+  position: relative;
+}
+
+    td.editable-cell {
+      cursor: text;
+    }
+
+    tr.row-deleted {
+      opacity: 0.4;
+      text-decoration: line-through;
+    }
+
+    /* Routines */
+
+    #routine-view {
+      display: none;
+      height: 100%;
+    }
+
+    #routine-view.visible {
+      display: block;
+    }
+
+    .routine-layout {
+      display: grid;
+      grid-template-columns: minmax(190px, 220px) minmax(0, 1fr);
+      gap: 10px;
+      height: 100%;
+    }
+
+    .routine-sidebar {
+      border-radius: 16px;
+      background: rgba(5, 5, 5, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 8px 6px 8px 4px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+#routine-list {
+  overflow: visible;
+  padding: 4px 4px 10px 2px;
+}
+
+    .routine-editor {
+      border-radius: 16px;
+      background: rgba(0, 0, 0, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #routine-code {
+      flex: 1;
+      width: 100%;
+      resize: none;
+      border-radius: 12px;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      background: transparent;
+      color: var(--text-color);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+        "Liberation Mono", "Courier New", monospace;
+      font-size: 0.85rem;
+      padding: 10px 12px;
+      outline: none;
+      white-space: pre;
+      overflow-wrap: normal;
+      overflow-x: auto;
+    }
+
+    #routine-code:focus {
+      border-color: var(--accent1);
+      box-shadow: 0 0 0 1px rgba(255, 53, 122, 0.7);
+    }
+
+    /* Status line */
+
+    #table-message {
+      font-size: 0.8rem;
+      color: var(--muted-color);
+      padding: 2px 4px 0;
+      min-height: 18px;
+    }
+
+    /* ===================== МОДАЛКА БД ===================== */
+
+#db-modal {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 40;
+}
+
+/* Модалка поиска — такой же фиксированный оверлей */
+
+/* класс .hidden уже есть, он режет display у всех модалок */
+
+    #db-modal.visible {
+      display: flex;
+    }
+
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(18px);
+    }
+
+    .modal-dialog {
+      position: relative;
+      z-index: 1;
+      width: min(460px, 100% - 40px);
+      padding: 18px 18px 16px;
+      border-radius: 26px;
+      background: rgba(0, 0, 0, 0.9);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 1);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+    }
+
+    .modal-header h2 {
+      margin: 0 0 4px;
+      font-size: 1.2rem;
+    }
+
+    #db-modal-hint {
+      margin: 0;
+      font-size: 0.86rem;
+      color: var(--muted-color);
+    }
+
+    .modal-body {
+      max-height: 320px;
+      overflow-y: auto;
+      margin-top: 8px;
+      padding-right: 4px;
+    }
+
+#db-list {
+  overflow: visible;
+  padding: 4px 4px 10px 2px;
+}
+
+    /* ===================== АДАПТИВ ===================== */
+
+    @media (max-width: 900px) {
+      .app-layout {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+
+      .content-card {
+        height: auto;
+        min-height: 420px;
+      }
+
+      .routine-layout {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(120px, 160px) minmax(0, 1fr);
+      }
+
+      .ring-login {
+        width: 360px;
+        height: 360px;
+      }
+    }
+
+.routine-list-btn {
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-radius: var(--radius-md);
+  padding: 5px 8px;
+  font-size: 0.82rem;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background var(--transition-fast), transform var(--transition-fast);
+  display: flex;              /* NEW */
+  align-items: center;        /* NEW */
+  gap: 6px;                   /* NEW */
+}
+
+.routine-icon {               /* NEW */
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1px solid rgba(255,255,255,0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  background: rgba(0,0,0,0.25);
+}
+
+.routine-name {               /* NEW */
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.routine-list-btn-active .routine-icon {   /* NEW */
+  border-color: #001318;
+  background: rgba(0,0,0,0.2);
+}
+
+/* ===================== ПОИСК / ФУНКЦИИ ===================== */
+
+/* Контейнер модалки поиска: центр экрана, затем скрывается классом .hidden */
+#search-modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;          /* прижимаем карточку к верху, а не в центр */
+  justify-content: center;
+  z-index: 40;
+  padding: 72px 40px 32px;          /* сверху отступ от хедера, по бокам – как у контента */
+  box-sizing: border-box;
+}
+
+/* Верхняя строка модалки поиска: заголовок + крестик */
+.search-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+/* Кнопка-крестик закрытия модалки поиска */
+.search-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border-soft);
+  background: rgba(0, 0, 0, 0.7);
+  color: var(--text-color);
+  font-size: 18px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+  transition:
+    background var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.search-close-btn:hover {
+  background: radial-gradient(circle at 30% 0%, var(--accent1), var(--accent2));
+  box-shadow: 0 0 14px rgba(255, 53, 122, 0.7);
+  transform: translateY(-1px);
+}
+
+/* сама карточка поиска — НЕ скроллится, ограничена по высоте окна */
+.modal-dialog.search-dialog {
+  position: relative;
+  z-index: 1;
+  width: min(1100px, 100% - 80px);   /* почти вся ширина интерфейса */
+  max-height: calc(100vh - 80px);    /* не вылезает за экран */
+  padding: 18px 20px 14px;
+  border-radius: 26px;
+  background: rgba(0, 0, 0, 0.9);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 1);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;                  /* главное окно не скроллится */
+}
+
+/* основная сетка: слева (поиск + функции), справа (результат) */
+.search-grid {
+  margin-top: 10px;
+  flex: 1 1 auto;
+
+  display: grid;
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+  min-height: 0;                     /* важно для корректного flex-скролла внутри */
+}
+
+/* левая колонка */
+.search-left {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* правая колонка */
+.search-right {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* поля ввода */
+.search-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.search-label {
+  font-size: 0.8rem;
+  color: var(--muted-color);
+}
+
+.search-input {
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-soft);
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--text-color);
+  font-size: 0.9rem;
+  outline: none;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    background var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.search-input::placeholder {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.search-input:focus {
+  border-color: var(--accent1);
+  box-shadow: 0 0 0 1px rgba(255, 53, 122, 0.6);
+  background: rgba(0, 0, 0, 0.85);
+  transform: translateY(-1px);
+}
+
+.helper-text {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: var(--muted-color);
+  line-height: 1.4;
+}
+
+/* блок функций под полями, СКРОЛЛИТСЯ только он */
+.search-functions {
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-soft);
+  background: var(--panel-bg-soft);
+  padding: 10px 12px;
+  flex: 1 1 auto;          /* растягивается до низа колонки */
+  min-height: 0;
+  overflow-y: auto;        /* вертикальный скролл для длинного списка */
+}
+
+.search-functions-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.85rem;
+  color: var(--muted-color);
+  margin-bottom: 4px;
+}
+
+.search-functions-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+/* элемент списка функций — можно дооформить позже */
+.search-func-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.82rem;
+  padding: 4px 0;
+  gap: 8px;
+}
+
+.search-func-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-right: 6px;
+}
+
+/* правая колонка: большой результат, СКРОЛЛИТСЯ только он */
+.search-results-title {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+}
+
+.search-results {
+  flex: 1 1 auto;
+  min-height: 0;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-soft);
+  background: var(--panel-bg-soft);
+  padding: 10px 12px;
+  overflow-y: auto;        /* вертикальный скролл внутри */
+}
+
+.search-results-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.search-result-card {
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 6px 8px;
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.search-result-pre {
+  font-family: "JetBrains Mono", "Fira Code", monospace;
+  font-size: 0.75rem;
+  white-space: pre;
+  overflow-x: auto;
+  margin: 0;
+}
+
+/* текст ошибки / подсказки под результатом */
+.error-text {
+  min-height: 18px;
+  color: #ff7788;
+  font-size: 0.8rem;
+  margin-top: 6px;
+}
+
+/* футер — кнопка "Закрыть" на одном уровне по низу с функциями/результатами */
+.search-footer {
+  margin-top: 10px;
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* адаптив: узкие экраны — стекаем в колонку */
+@media (max-width: 760px) {
+  .modal-dialog.search-dialog {
+    width: calc(100% - 32px);
+    max-height: calc(100vh - 40px);
+    padding: 14px 12px 10px;
+  }
+
+  .search-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .search-right {
+    max-height: 260px;
+  }
+}
+
+
+/* футер модалки — кнопка "Закрыть" справа */
+.search-footer {
+  margin-top: 10px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Адаптив: на узких экранах всё уходит в одну колонку */
+@media (max-width: 760px) {
+  .modal-dialog.search-dialog {
+    width: calc(100% - 32px);
+    max-height: calc(100vh - 40px);
+    padding: 14px 12px 10px;
+  }
+
+  .search-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .search-right {
+    max-height: 260px;
+  }
+}
+
+/* адаптив: на узких экранах всё в колонку */
+@media (max-width: 720px) {
+  .search-layout {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .search-dialog {
+    width: calc(100% - 24px);
+    max-height: calc(100vh - 30px);
+    padding: 16px 14px 12px;
+  }
+}
+
+
+.card-footer {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  /* чуть отделим визуально от таблицы */
+  padding: 2px 4px 0;
+}
+
+.card-footer #table-message {
+  flex: 1 1 auto;
+  font-size: 0.8rem;
+  color: var(--muted-color);
+  min-height: 18px;
+}
+
+.card-footer-save {
+  flex-shrink: 0;              /* чтобы не сжималась на узких экранах */
+}
+
+/* на очень маленьких ширинах кнопка уйдёт под текст, но красиво */
+@media (max-width: 700px) {
+  .card-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .card-footer-save {
+    align-self: flex-end;
+  }
+}
+
+
+/* Excel-подобные контролы добавления строк/столбцов */
+.table-add-row {
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+}
+
+.table-add-row td {
+  text-align: center;
+  padding: 8px 0;
+  font-size: 0.8rem;
+  color: var(--muted-color);
+}
+
+.table-add-row button {
+  border-radius: 999px;
+  border: 1px dashed rgba(255, 255, 255, 0.4);
+  background: rgba(0, 0, 0, 0.5);
+  color: var(--muted-color);
+  padding: 4px 12px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.18s ease-out, color 0.18s ease-out, box-shadow 0.18s ease-out;
+}
+
+.table-add-row button:hover {
+  background: linear-gradient(45deg, #ff357a, #fff172);
+  color: #1b1020;
+  box-shadow: 0 8px 18px rgba(255, 53, 122, 0.7);
+}
+
+.add-column-row th {
+  text-align: right;
+  padding: 4px 8px 8px;
+}
+
+.add-column-btn {
+  border-radius: 999px;
+  border: 1px dashed rgba(255, 255, 255, 0.4);
+  background: rgba(0, 0, 0, 0.5);
+  color: var(--muted-color);
+  padding: 3px 10px;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: background 0.18s ease-out, color 0.18s ease-out, box-shadow 0.18s ease-out;
+}
+
+.add-column-btn:hover {
+  background: linear-gradient(45deg, #ff357a, #fff172);
+  color: #1b1020;
+  box-shadow: 0 8px 18px rgba(255, 53, 122, 0.7);
+}
+
+/* старые кнопки в тулбаре больше не показываем */
+/* Зебра и hover для строк */
+.data-table tbody tr:nth-child(odd) {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.data-table tbody tr:nth-child(even) {
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.data-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.data-table tbody tr {
+  position: relative;
+}
+
+/* Заголовок с местом под плюсик */
+.data-table thead th.th-with-insert {
+  position: relative;
+  padding-right: 22px; /* чтобы было место под кнопку */
+}
+
+/* Базовый стиль маленькой круглой кнопки с + */
+.icon-plus-btn {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: rgba(0, 0, 0, 0.8);
+  color: var(--muted-color);
+  font-size: 0.75rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.15s ease-out,
+    background 0.15s ease-out,
+    box-shadow 0.15s ease-out,
+    color 0.15s ease-out;
+}
+
+.icon-plus-btn:hover {
+  background: linear-gradient(45deg, #ff357a, #fff172);
+  color: #1b1020;
+  box-shadow: 0 0 10px rgba(255, 53, 122, 0.7);
+}
+
+/* Плюсик для столбца — показываем при ховере заголовка */
+/* Плюсик ровно на вертикальной границе между столбцами */
+.col-insert-btn {
+  position: absolute;
+  top: 50%;
+  left: 100%;                     /* привязка к правому краю th */
+  transform: translate(-50%, -50%); /* центр кружка прямо на границе */
+}
+
+#data-table thead th.th-with-insert:hover .col-insert-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.row-insert-btn {
+  position: absolute;
+  left: 1px;            /* сдвиг вправо, чтобы не обрезало */
+  top: 100%;             /* на границе между строками */
+  transform: translateY(-50%);
+  z-index: 5;
+}
+
+/* показываем плюс при ховере только по первой ячейке строки */
+#data-table tbody td.row-insert-anchor:hover .row-insert-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ===================== Универсальный неоновый скроллбар ===================== */
+
+/* Базовый класс: вешаем его на любой скроллируемый элемент */
+.neon-scroll {
+  /* Firefox */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.6) transparent;
+}
+
+/* Chrome / Edge / Safari */
+.neon-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.neon-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 999px;
+}
+
+.neon-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff357a, #fff172);
+  box-shadow: 0 0 12px rgba(255, 53, 122, 0.75);
+}
+
+/* чтобы не прилипал к самому краю контейнера */
+.search-functions-list.neon-scroll,
+.search-results.neon-scroll {
+  padding-right: 6px;
+  box-sizing: border-box;
+}
+
+.search-functions .btn-secondary.small {
+  min-width: 100px;      /* подбери под себя: 100–120px */
+  text-align: center;
+}
+
+/* ======== Сортировка в тулбаре таблицы ======== */
+
+.sort-controls {
+  display: flex;
+  align-items: center;   /* центр по вертикали */
+  gap: 6px;
+  margin-right: 10px;
+}
+
+.sort-select {
+  min-width: 170px;
+  height: 32px;          /* высота как у кнопок */
+  padding: 0 12px;       /* убираем лишний вертикальный паддинг */
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-soft);
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--text-color);
+  font-size: 0.8rem;
+  outline: none;
+  appearance: none;
+  display: flex;
+  align-items: center;   /* текст по центру внутри */
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.sort-toggle {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+}
+
+#table-actions {
+  display: flex;
+  align-items: center;   /* <-- ключевая строка */
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Кнопки-иконки в тулбаре (обновить / редактирование) */
+.btn-icon-only {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+}
+
+/* Активный режим редактирования — лёгкий неоновый акцент */
+.btn-edit-on {
+  border-color: var(--accent1);
+  box-shadow: 0 0 12px rgba(255, 53, 122, 0.7);
+}
+
+/* Карточка результата поиска */
+.search-result-card {
+  padding: 0;
+  margin-bottom: 10px;
+  background: transparent;
+  border: none;
+}
+
+/* подпись "Таблица: users (найдено строк: N)" */
+.search-result-table {
+  font-size: 0.9rem;
+  color: var(--muted-color);
+  margin-bottom: 4px;
+}
+
+/* Обёртка в едином стиле с основной таблицей */
+.search-result-table-wrapper {
+  border-radius: 14px;
+  border: 1px solid var(--border-soft);
+  background: var(--panel-bg-soft);
+  overflow: hidden; /* скругляем содержимое внутри */
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.9);
+}
+
+/* Мини-таблица результатов */
+.search-result-tableview {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  color: var(--text-color);
+}
+
+/* Шапка таблицы */
+.search-result-tableview thead {
+  background: rgba(0, 0, 0, 0.85);
+}
+
+.search-result-tableview th {
+  padding: 6px 10px;
+  font-weight: 600;
+  font-size: 0.8rem;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Ячейки данных */
+.search-result-tableview td {
+  padding: 5px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  white-space: nowrap;
+}
+
+/* Зебра-строки, как в основной таблице */
+.search-result-tableview tbody tr:nth-child(odd) {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.search-result-tableview tbody tr:nth-child(even) {
+  background: rgba(0, 0, 0, 0.12);
+}
+
+/* Ховер по строкам */
+.search-result-tableview tbody tr:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* ===================== ФИЛЬТРЫ ===================== */
+
+#filter-modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 45;
+  padding: 24px;
+}
+
+/* .hidden уже есть и просто ставит display:none !important */
+
+.filter-dialog {
+  position: relative;
+  z-index: 1;
+  width: min(860px, 100% - 80px);
+  max-height: calc(100vh - 80px);
+  padding: 18px 20px 14px;
+  border-radius: 24px;
+  background: rgba(0, 0, 0, 0.9);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 1);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.filter-body {
+  flex: 1 1 auto;
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.filter-rows {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding-right: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* строка одного условия */
+.filter-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.1fr) minmax(130px, 0.9fr) minmax(0, 1.3fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+/* выпадающие списки в фильтре */
+.filter-select,
+.filter-operator {
+  width: 100%;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-soft);
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--text-color);
+  font-size: 0.8rem;
+  outline: none;
+  appearance: none;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.filter-select:focus,
+.filter-operator:focus {
+  border-color: var(--accent1);
+  box-shadow: 0 0 0 1px rgba(255, 53, 122, 0.5);
+}
+
+/* поле ввода значения */
+.filter-value-input {
+  width: 100%;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-soft);
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--text-color);
+  font-size: 0.8rem;
+  outline: none;
+}
+
+.filter-remove-btn {
+  border-radius: 999px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+}
+
+/* низ модалки */
+.filter-footer {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.filter-footer-left,
+.filter-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* кнопка "Добавить условие" */
+.filter-add-row-btn {
+  align-self: flex-start;
+}
+
+/* скролл внутри фильтров — неоновый */
+.filter-rows.neon-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 253, 68, 0.9) transparent;
+}
+
+.filter-rows.neon-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.filter-rows.neon-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.filter-rows.neon-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff357a, #fffd44);
+  box-shadow: 0 0 10px rgba(255, 53, 122, 0.8);
+}
+
+/* Кнопка с иконкой слева */
+.btn-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 14px 16px; /* чуть больше слева под иконку */
+}
+
+.btn-with-icon .btn-icon {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+/* Прячем текст имени в шапке (он теперь нужен только как тех.элемент) */
+.user-name-hidden {
+  display: none;
+}
+
+/* Аватар пользователя в шапке */
+.user-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--border-soft);
+  background: radial-gradient(circle at 30% 0%, var(--accent1), var(--accent2));
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+  transition:
+    transform var(--transition-fast),
+    box-shadow var(--transition-fast),
+    filter var(--transition-fast);
+}
+
+.user-avatar:hover {
+  transform: translateY(-1px);
+  filter: drop-shadow(0 0 10px rgba(255, 53, 122, 0.8));
+}
+
+/* Контейнер сайдбара аккаунта */
+#account-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  justify-content: flex-end;
+  align-items: stretch;
+}
+
+#account-modal.hidden {
+  display: none;
+}
+
+/* Сам правый блок */
+.account-panel {
+  width: 340px;
+  max-width: 90vw;
+  margin: 72px 24px 24px 24px; /* примерно как у поиска по вертикали */
+  border-radius: 24px;
+  background: rgba(10, 10, 10, 0.92);
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.9);
+  display: flex;
+  flex-direction: column;
+  padding: 20px 20px 16px;
+}
+
+/* Заголовок + крестик */
+.account-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.account-title {
+  font-size: 1.3rem;
+}
+
+/* Блок с аватаром и полями */
+.account-info {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.account-avatar-large {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 0%, var(--accent1), var(--accent2));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  font-weight: 600;
+  color: #fff;
+  box-shadow: var(--shadow-soft);
+}
+
+.account-fields {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.account-field {
+  display: flex;
+  flex-direction: column;
+}
+
+.account-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted-color);
+}
+
+.account-field span:last-child {
+  font-size: 0.9rem;
+}
+
+/* Кнопка "Выйти из аккаунта" */
+.account-actions {
+  margin-top: auto;
+}
+
+.account-actions .full-width {
+  width: 100%;
+}
+
+/* ===== Заявки на регистрацию ===== */
+
+.account-requests {
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}
+
+.account-subtitle {
+  font-size: 0.9rem;
+  margin-bottom: 8px;
+  color: var(--text-color);
+}
+
+.requests-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.request-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.request-name {
+  font-size: 0.85rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.request-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.request-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #fff;
+  font-size: 14px;
+  box-shadow: var(--shadow-soft);
+  transition: transform var(--transition-fast),
+              box-shadow var(--transition-fast);
+}
+
+.request-btn:hover {
+  transform: translateY(-1px);
+}
+
+.request-approve {
+  background: radial-gradient(circle at 30% 0%, #2cff9a, #00b86b);
+  box-shadow: 0 0 10px rgba(44, 255, 154, 0.6);
+}
+
+.request-reject {
+  background: radial-gradient(circle at 30% 0%, #ff5a5a, #c40000);
+  box-shadow: 0 0 10px rgba(255, 90, 90, 0.6);
+}
+
+/* ===== Верх профиля аккаунта ===== */
+
+.account-profile {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 14px;
+  margin-bottom: 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 0 0 1px var(--border-soft);
+}
+
+/* Аватар + бейдж */
+.account-avatar-wrapper {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.account-avatar-large {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 0%, var(--accent1), var(--accent2));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  font-weight: 600;
+  color: #fff;
+  box-shadow: var(--shadow-soft);
+}
+
+/* бейдж роли */
+.account-role-badge {
+  position: absolute;
+  bottom: -6px;
+  right: -6px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  box-shadow: 0 0 10px rgba(255, 53, 122, 0.6);
+}
+
+/* Текстовая часть */
+.account-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.account-name {
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-email {
+  font-size: 0.8rem;
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+  </style>
+</head>
+<body>
+<div id="app">
+  <!-- Фоновые кольца для всего приложения -->
+  <div class="bg-rings-layer">
+    <div class="ring-bg">
+      <i style="--clr:#00ff0a;"></i>
+      <i style="--clr:#ff0057;"></i>
+      <i style="--clr:#fffd44;"></i>
+    </div>
+  </div>
+
+  <!-- Верхняя панель (прячется на экране логина) -->
+<header id="app-header" class="app-header hidden">
+  <div class="header-left">
+    <span class="header-title">DB CLIENT</span>
+
+    <!-- Кнопка "Базы данных" c иконкой -->
+    <button
+      id="db-select-btn"
+      class="btn-secondary small btn-with-icon"
+      title="Выбрать базу данных"
+    >
+      <img src="./assets/base.png" alt="" class="btn-icon" />
+      <span>Базы данных</span>
+    </button>
+
+    <!-- Кнопка "Поиск" c иконкой -->
+    <button
+      id="search-open-btn"
+      class="btn-secondary small btn-with-icon"
+      title="Поиск по базам данных"
+    >
+      <img src="./assets/search.png" alt="" class="btn-icon" />
+      <span>Поиск</span>
+    </button>
+  </div>
+
+  <div class="user-info">
+    <!-- Служебный span, чтобы старый код не ломался (просто прячем его) -->
+    <span id="user-name" class="user-name-hidden"></span>
+
+    <!-- Аватар с первой буквой имени -->
+    <button
+      id="account-btn"
+      class="user-avatar"
+      title="Аккаунт"
+      type="button"
+    >
+      <span id="user-avatar-letter">?</span>
+    </button>
+  </div>
+</header>
+
+  <!-- Логин + Регистрация -->
+  <main id="login-view" class="view visible">
+    <div class="ring-login">
+      <i style="--clr:#00ff0a;"></i>
+      <i style="--clr:#ff0057;"></i>
+      <i style="--clr:#fffd44;"></i>
+
+      <!-- ФОРМА ВХОДА -->
+      <form id="login-form" class="login">
+        <h2>Вход</h2>
+
+        <div class="inputBx">
+          <input
+            type="text"
+            id="login-username"
+            name="username"
+            placeholder="Имя пользователя"
+            autocomplete="username"
+            required
+          />
+        </div>
+
+        <div class="inputBx">
+          <input
+            type="password"
+            id="login-password"
+            name="password"
+            placeholder="Пароль"
+            autocomplete="current-password"
+            required
+          />
+        </div>
+
+        <div class="inputBx">
+          <input type="submit" value="Войти" />
+        </div>
+
+        <div class="links">
+          <a href="javascript:void(0)">Забыли пароль?</a>
+          <a href="javascript:void(0)" id="show-register-link">Регистрация</a>
+        </div>
+
+        <div id="login-error" class="login-error"></div>
+      </form>
+
+      <!-- ФОРМА РЕГИСТРАЦИИ -->
+      <form id="register-form" class="login hidden">
+        <h2>Регистрация</h2>
+
+        <div class="inputBx">
+          <input
+            type="text"
+            id="reg-name"
+            name="name"
+            placeholder="Имя"
+            autocomplete="name"
+            required
+          />
+        </div>
+
+        <div class="inputBx">
+          <input
+            type="email"
+            id="reg-email"
+            name="email"
+            placeholder="Почта"
+            autocomplete="email"
+            required
+          />
+        </div>
+
+        <div class="inputBx">
+          <input
+            type="password"
+            id="reg-password"
+            name="password"
+            placeholder="Пароль"
+            autocomplete="new-password"
+            required
+          />
+        </div>
+
+        <div class="inputBx">
+          <input
+            type="password"
+            id="reg-password2"
+            name="password2"
+            placeholder="Повторите пароль"
+            autocomplete="new-password"
+            required
+          />
+        </div>
+
+        <div class="inputBx">
+          <input type="submit" value="Зарегистрироваться" />
+        </div>
+
+        <div class="links">
+          <a href="javascript:void(0)" id="show-login-link">Уже есть аккаунт? Войти</a>
+        </div>
+
+        <div id="register-error" class="login-error"></div>
+      </form>
+    </div>
+  </main>
+
+
+  <!-- Основной интерфейс -->
+  <main id="main-view" class="view hidden">
+    <div class="app-layout">
+      <!-- Сайдбар -->
+      <aside class="glass-panel sidebar">
+        <div class="sidebar-section tables-section">
+          <div class="sidebar-title" id="tables-title">Таблицы</div>
+          <div class="tables-scroll neon-scroll">
+          <div id="tables-list">
+            <!-- Кнопки таблиц -->
+          </div>
+        </div>
+        </div>
+<div class="sidebar-section db-objects-toggle">
+  <div class="sidebar-title">Объекты базы данных</div>
+  <div class="db-objects-buttons">
+    <button class="db-obj-btn" data-obj="triggers">
+      <img src="./assets/Trigger_icon.png"   alt="" class="db-obj-icon">
+      <span class="db-obj-label">Триггеры</span>
+    </button>
+
+    <button class="db-obj-btn" data-obj="procedures">
+      <img src="./assets/Flowchart_Icon.png" alt="" class="db-obj-icon">
+      <span class="db-obj-label">Процедуры</span>
+    </button>
+
+    <button class="db-obj-btn" data-obj="functions">
+      <img src="./assets/Function_Icon.png"  alt="" class="db-obj-icon">
+      <span class="db-obj-label">Функции</span>
+    </button>
+  </div>
+</div>
+      </aside>
+      <!-- Контент -->
+      <section class="content">
+        <div class="glass-panel-soft content-card">
+          <!-- Тулбар -->
+          <div class="card-toolbar">
+            <div class="toolbar-left">
+              <span id="mode-label">Таблица</span>
+              <span id="current-table-name" class="current-table-pill">
+                Не выбрана
+              </span>
+            </div>
+
+            <div class="toolbar-right">
+              <!-- Режим: таблица -->
+              <div id="table-actions" class="toolbar-group">
+                <div class="sort-controls">
+                  <select id="sort-column-select" class="sort-select">
+                    <option value="">Сортировать по...</option>
+                  </select>
+
+                  <button
+                    id="sort-toggle-btn"
+                    class="btn-secondary small sort-toggle"
+                    title="Переключить порядок сортировки"
+                  >
+                    ↑
+                  </button>
+                </div>
+
+                <!-- Кнопка фильтров -->
+                <button
+                  id="filter-open-btn"
+                  class="btn-secondary small btn-icon-only"
+                  title="Фильтры таблицы"
+                >
+                  ⚲
+                </button>
+
+                <!-- Обновить (иконка) -->
+                <button
+                  id="refresh-table-btn"
+                  class="btn-secondary small btn-icon-only"
+                  title="Обновить данные таблицы"
+                >
+                  ⟳
+                </button>
+
+                <!-- Режим редактирования (карандаш) -->
+                <button
+                  id="edit-toggle-btn"
+                  class="btn-secondary small btn-icon-only"
+                  title="Режим редактирования: выкл"
+                >
+                  ✎
+                </button>
+
+		<!-- Удалить столбец -->
+                <button id="drop-column-btn" class="btn-secondary small">
+                  Удалить столбец
+                </button>
+
+                <!-- Сохранить таблицу -->
+                <button id="save-table-btn" class="btn-primary">
+                  Сохранить таблицу
+                </button>
+              </div>
+
+              <!-- Режим: объекты БД -->
+              <div id="routine-actions" class="toolbar-group hidden-actions">
+		<!-- Новая кнопка для активации объекта -->
+		<button id="activate-object-btn" class="btn-secondary small" hidden">
+    		  Активировать процедуру
+		</button>
+                <button id="routine-add-btn" class="btn-secondary small">
+                  Добавить объект
+                </button>
+                <button id="routine-delete-btn" class="btn-secondary small">
+                  Удалить объект
+                </button>
+                <button id="routine-save-btn" class="btn-primary small">
+                  Сохранить объект
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Контент: таблица / объекты -->
+          <div class="table-wrapper">
+            <!-- Таблица -->
+            <div id="table-view">
+		<div class="data-table-shell">
+              		<table id="data-table">
+                	<thead></thead>
+                	<tbody></tbody>
+              		</table>
+		</div>
+            </div>
+
+            <!-- Объекты БД -->
+            <div id="routine-view">
+              <div class="routine-layout">
+                <aside class="routine-sidebar">
+                  <div id="routine-list"></div>
+                </aside>
+                <section class="routine-editor">
+                  <textarea
+                    id="routine-code"
+                    spellcheck="false"
+                  ></textarea>
+                </section>
+              </div>
+            </div>
+          </div>
+
+          <!-- Статус -->
+          <div class="card-footer">
+            <div id="table-message"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <!-- Модалка выбора БД -->
+    <div id="db-modal">
+      <div class="modal-backdrop"></div>
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <h2>Выбор базы данных</h2>
+          <p id="db-modal-hint">Загрузка списка баз данных...</p>
+        </div>
+        <div class="modal-body">
+          <div id="db-list"></div>
+        </div>
+      </div>
+    </div>
+<!-- Модалка поиска -->
+<div id="search-modal" class="hidden">
+  <div class="modal-backdrop"></div>
+
+  <div class="modal-dialog search-dialog">
+    <!-- Верхняя строка: заголовок + крестик -->
+    <div class="search-dialog-header">
+      <h2 class="modal-title">Поиск и функции</h2>
+      <button
+        id="search-close-btn"
+        class="search-close-btn"
+        aria-label="Закрыть окно поиска"
+      >
+        ✕
+      </button>
+    </div>
+
+    <div class="search-grid">
+      <!-- ЛЕВАЯ КОЛОНКА: поля + функции -->
+      <div class="search-left">
+        <div class="search-inputs">
+          <label class="search-label">Строка 1 (обязательно)</label>
+          <input
+            id="search-term-1"
+            class="search-input"
+            type="text"
+            placeholder="Например, client@domain.com"
+          />
+
+          <label class="search-label">Строка 2 (обязательно)</label>
+          <input
+            id="search-term-2"
+            class="search-input"
+            type="text"
+            placeholder="Например, статус заказа"
+          />
+
+          <button id="search-run-btn" class="btn-primary full-width">
+            Найти
+          </button>
+
+          <p class="helper-text">
+            Поиск идёт сразу по всем таблицам текущей базы.
+            Строка считается найденной, если обе подстроки встречаются хотя бы
+            в одном из текстовых столбцов.
+          </p>
+        </div>
+
+        <div class="search-functions neon-scroll">
+          <div class="search-functions-header">
+            <span>Функции</span>
+            <button
+              id="search-refresh-functions"
+              class="btn-secondary small"
+            >
+              Обновить
+            </button>
+          </div>
+          <ul
+            id="search-functions-list"
+            class="search-functions-list"
+          >
+            <!-- сюда JS подставит demo_func / прочие функции -->
+          </ul>
+        </div>
+      </div>
+
+      <!-- ПРАВАЯ КОЛОНКА: большой результат -->
+      <div class="search-right">
+        <h3 class="search-results-title">Результат</h3>
+        <div id="search-results" class="search-results neon-scroll">
+          <p class="helper-text">
+            Введите не менее двух строк и нажмите «Найти».
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Модальное окно для отображения результата выполнения процедуры -->
+<div id="procedure-result-modal" class="hidden">
+  <div class="modal-backdrop"></div>
+  <div class="modal-dialog search-dialog">
+    <!-- Верхняя строка: заголовок + крестик -->
+    <div class="search-dialog-header">
+      <h2 class="modal-title">Результат выполнения процедуры</h2>
+      <button id="result-close-btn" class="search-close-btn" aria-label="Закрыть окно результата">
+        ✕
+      </button>
+    </div>
+
+    <!-- ПРАВАЯ КОЛОНКА: отображение результата -->
+    <div class="search-right">
+      <h3 class="search-results-title">Результат</h3>
+      <div id="procedure-result-table-wrapper" class="search-results neon-scroll">
+        <!-- Таблица с результатами будет вставлена сюда через JS -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Сайдбар аккаунта -->
+<div id="account-modal" class="hidden">
+  <div class="modal-backdrop"></div>
+
+  <aside class="account-panel glass-panel-soft">
+    <div class="account-header">
+      <h2 class="account-title">Аккаунт</h2>
+      <button
+        id="account-close-btn"
+        class="search-close-btn"
+        aria-label="Закрыть окно аккаунта"
+        type="button"
+      >
+        ✕
+      </button>
+    </div>
+
+<!-- Верх аккаунта -->
+<div class="account-profile">
+  <div class="account-avatar-wrapper">
+    <div class="account-avatar-large">
+      <span id="account-avatar-letter">?</span>
+    </div>
+
+    <!-- бейдж роли -->
+    <div class="account-role-badge" id="account-role-badge">
+      admin
+    </div>
+  </div>
+
+  <div class="account-meta">
+    <div class="account-name" id="account-name">
+      —
+    </div>
+
+    <div class="account-email" id="account-email">
+      —
+    </div>
+  </div>
+</div>
+
+<!-- Заявки на регистрацию (только для admin) -->
+<div
+  id="registration-requests"
+  class="account-requests hidden"
+>
+  <h3 class="account-subtitle">Заявки на регистрацию</h3>
+
+  <div id="registration-requests-list" class="requests-list">
+    <!-- заявки добавляются JS -->
+  </div>
+</div>
+
+<div class="account-actions">
+  <button
+    id="account-logout-btn"
+    class="btn-secondary full-width"
+    type="button"
+  >
+    Выйти из аккаунта
+  </button>
+</div>
+  </aside>
+</div>
+
+<!-- ===================== МОДАЛКА ФИЛЬТРОВ ===================== -->
+<div id="filter-modal" class="hidden">
+  <div class="modal-backdrop"></div>
+
+  <div class="modal-dialog filter-dialog glass-panel-soft">
+    <div class="modal-header">
+      <h2>Фильтры таблицы</h2>
+      <p class="modal-subtitle">
+        Выберите столбцы, условия и значения. Все условия соединяются по логике «И».
+      </p>
+    </div>
+
+    <div class="filter-body">
+      <div id="filter-rows" class="filter-rows neon-scroll">
+        <!-- сюда JS будет добавлять строки условий -->
+      </div>
+
+      <button id="filter-add-row-btn"
+              type="button"
+              class="btn-secondary small filter-add-row-btn">
+        + Добавить условие
+      </button>
+    </div>
+
+    <div class="filter-footer">
+      <div class="filter-footer-left">
+        <button id="filter-reset-btn"
+                type="button"
+                class="btn-secondary small">
+          Сбросить фильтры
+        </button>
+      </div>
+      <div class="filter-footer-right">
+        <button id="filter-cancel-btn"
+                type="button"
+                class="btn-secondary small">
+          Отмена
+        </button>
+        <button id="filter-apply-btn"
+                type="button"
+                class="btn-primary small">
+          Применить
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+</main>
+</div>
+
+<script src="./app.js"></script>
+</body>
+</html>
